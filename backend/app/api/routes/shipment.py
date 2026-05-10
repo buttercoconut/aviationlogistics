@@ -1,43 +1,43 @@
-"""API router for shipment endpoints.
-
-Only the status‑update endpoint is implemented for brevity.
-"""
-
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
 from sqlalchemy.orm import Session
+from typing import List
 
-from ...db import SessionLocal
-from ...services.shipment_service import ShipmentService
-from ...models.shipment import ShipmentStatus
+from ..database import get_db
+from ..models.shipment import ShipmentCreate, ShipmentUpdate, ShipmentInDB
+from ..services.shipment_service import ShipmentService
 
-router = APIRouter()
+router = APIRouter(prefix="/shipments", tags=["shipments"])
 
-class StatusUpdateRequest(BaseModel):
-    status: ShipmentStatus
-
-# Dependency to get DB session
-
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
-
-@router.patch("/{shipment_id}", response_model=dict, status_code=status.HTTP_200_OK)
-async def update_shipment_status(
-    shipment_id: int,
-    payload: StatusUpdateRequest,
-    db: Session = Depends(get_db),
-):
+@router.post("/", response_model=ShipmentInDB, status_code=status.HTTP_201_CREATED)
+async def create_shipment(shipment: ShipmentCreate, db: Session = Depends(get_db)):
     service = ShipmentService(db)
-    shipment = service.update_status(shipment_id, payload.status)
+    return await service.create_shipment(shipment)
+
+@router.get("/", response_model=List[ShipmentInDB])
+async def list_shipments(db: Session = Depends(get_db)):
+    service = ShipmentService(db)
+    return await service.list_shipments()
+
+@router.get("/{shipment_id}", response_model=ShipmentInDB)
+async def get_shipment(shipment_id: str, db: Session = Depends(get_db)):
+    service = ShipmentService(db)
+    shipment = await service.get_shipment(shipment_id)
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found")
-    return {
-        "shipment_id": shipment.id,
-        "tracking_number": shipment.tracking_number,
-        "status": shipment.status.value,
-        "last_updated": shipment.last_updated,
-    }
+    return shipment
+
+@router.put("/{shipment_id}", response_model=ShipmentInDB)
+async def update_shipment(shipment_id: str, shipment: ShipmentUpdate, db: Session = Depends(get_db)):
+    service = ShipmentService(db)
+    updated = await service.update_shipment(shipment_id, shipment)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+    return updated
+
+@router.put("/{shipment_id}/status", response_model=ShipmentInDB)
+async def update_status(shipment_id: str, status_update: ShipmentUpdate, db: Session = Depends(get_db)):
+    service = ShipmentService(db)
+    updated = await service.update_status(shipment_id, status_update)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+    return updated

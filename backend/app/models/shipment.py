@@ -1,27 +1,24 @@
-"""SQLAlchemy model for a shipment.
+from pydantic import BaseModel, Field
+from typing import Optional
 
-Only the fields needed for the status‑update endpoint are included.
-"""
+class ShipmentBase(BaseModel):
+    shipment_id: str = Field(..., description="Unique shipment identifier")
+    origin: str = Field(..., description="Origin airport code")
+    destination: str = Field(..., description="Destination airport code")
+    status: str = Field(..., description="Current status of shipment")
+    flight_number: Optional[str] = Field(None, description="Assigned flight number")
+    eta: Optional[str] = Field(None, description="Estimated time of arrival")
 
-from sqlalchemy import Column, Integer, String, DateTime, Enum
-from sqlalchemy.sql import func
-from enum import Enum as PyEnum
+class ShipmentCreate(ShipmentBase):
+    pass
 
-from ..db import Base
+class ShipmentUpdate(BaseModel):
+    status: Optional[str] = None
+    flight_number: Optional[str] = None
+    eta: Optional[str] = None
 
-class ShipmentStatus(PyEnum):
-    PENDING = "PENDING"
-    IN_TRANSIT = "IN_TRANSIT"
-    DELIVERED = "DELIVERED"
-    CANCELLED = "CANCELLED"
+class ShipmentInDB(ShipmentBase):
+    id: int
 
-class Shipment(Base):
-    __tablename__ = "shipments"
-
-    id = Column(Integer, primary_key=True, index=True)
-    tracking_number = Column(String, unique=True, index=True, nullable=False)
-    status = Column(Enum(ShipmentStatus), default=ShipmentStatus.PENDING, nullable=False)
-    last_updated = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
-
-    def __repr__(self):
-        return f"<Shipment {self.tracking_number} ({self.status.value})>"
+    class Config:
+        orm_mode = True

@@ -1,2 +1,1 @@
-"""Package for API route modules.
-"""
+# routes package

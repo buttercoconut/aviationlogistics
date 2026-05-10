@@ -1,26 +1,33 @@
-"""Service layer for shipment operations.
-
-Encapsulates database access and Kafka publishing.
-"""
-
 from sqlalchemy.orm import Session
-from ..models.shipment import Shipment, ShipmentStatus
-from ..kafka import send_status_update
+from ..models import Shipment
+from ..models.shipment import ShipmentCreate, ShipmentUpdate
 
 class ShipmentService:
     def __init__(self, db: Session):
         self.db = db
 
-    def get_shipment(self, shipment_id: int) -> Shipment:
-        return self.db.query(Shipment).filter(Shipment.id == shipment_id).first()
-
-    def update_status(self, shipment_id: int, new_status: ShipmentStatus) -> Shipment:
-        shipment = self.get_shipment(shipment_id)
-        if not shipment:
-            return None
-        shipment.status = new_status
+    async def create_shipment(self, shipment: ShipmentCreate):
+        db_shipment = Shipment(**shipment.dict())
+        self.db.add(db_shipment)
         self.db.commit()
-        self.db.refresh(shipment)
-        # Publish to Kafka
-        send_status_update(shipment.id, shipment.status.value, shipment.tracking_number)
-        return shipment
+        self.db.refresh(db_shipment)
+        return db_shipment
+
+    async def list_shipments(self):
+        return self.db.query(Shipment).all()
+
+    async def get_shipment(self, shipment_id: str):
+        return self.db.query(Shipment).filter(Shipment.shipment_id == shipment_id).first()
+
+    async def update_shipment(self, shipment_id: str, shipment: ShipmentUpdate):
+        db_shipment = await self.get_shipment(shipment_id)
+        if not db_shipment:
+            return None
+        for key, value in shipment.dict(exclude_unset=True).items():
+            setattr(db_shipment, key, value)
+        self.db.commit()
+        self.db.refresh(db_shipment)
+        return db_shipment
+
+    async def update_status(self, shipment_id: str, status_update: ShipmentUpdate):
+        return await self.update_shipment(shipment_id, status_update)

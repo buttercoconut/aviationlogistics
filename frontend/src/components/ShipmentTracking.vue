@@ -1,62 +1,44 @@
 <template>
-  <div class="shipment-tracking">
+  <div class="tracking-container">
     <h2>Shipment Tracking</h2>
-    <input v-model="shipmentId" placeholder="Enter Shipment ID" />
-    <button @click="fetchShipment">Search</button>
-
-    <div v-if="shipment">
-      <p><strong>ID:</strong> {{ shipment.id }}</p>
-      <p><strong>Status:</strong> {{ shipment.status }}</p>
-      <p><strong>Last Updated:</strong> {{ shipment.updated_at }}</p>
-
-      <h3>Update Status</h3>
-      <select v-model="newStatus">
-        <option v-for="s in statusOptions" :key="s" :value="s">{{ s }}</option>
-      </select>
-      <button @click="updateStatus">Update</button>
+    <div v-if="loading" class="spinner">Loading...</div>
+    <div v-else>
+      <ul>
+        <li v-for="shipment in shipments" :key="shipment.id">
+          <strong>{{ shipment.id }}</strong> - {{ shipment.status }}
+        </li>
+      </ul>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import axios from 'axios'
 
-const baseURL = 'http://localhost:8000/api'
-const shipmentId = ref('')
-const shipment = ref(null)
-const newStatus = ref('')
-const statusOptions = ['Scheduled', 'In-Transit', 'Delayed', 'Delivered', 'Cancelled']
+const shipments = ref([])
+const loading = ref(true)
 
-const fetchShipment = async () => {
-  if (!shipmentId.value) return
+const fetchShipments = async () => {
   try {
-    const res = await axios.get(`${baseURL}/shipments/${shipmentId.value}`)
-    shipment.value = res.data
-    newStatus.value = shipment.value.status
+    const { data } = await axios.get('http://localhost:8000/api/shipments')
+    shipments.value = data
   } catch (e) {
-    console.error(e)
-    shipment.value = null
+    console.error('Error fetching shipments', e)
+  } finally {
+    loading.value = false
   }
 }
 
-const updateStatus = async () => {
-  if (!shipment.value) return
-  try {
-    await axios.patch(`${baseURL}/shipments/${shipment.value.id}`, {
-      status: newStatus.value,
-    })
-    // refetch to show updated data
-    await fetchShipment()
-  } catch (e) {
-    console.error(e)
-  }
-}
+onMounted(() => {
+  fetchShipments()
+})
 </script>
 
 <style scoped>
-.shipment-tracking {
-  max-width: 600px;
-  margin: 0 auto;
+.tracking-container {
+  padding: 1rem;
+  background: #f5f5f5;
+  border-radius: 8px;
 }
 </style>
